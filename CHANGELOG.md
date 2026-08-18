@@ -4,6 +4,59 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-08-18
+
+### Changed
+
+- **Cyrius pin `6.2.39` -> `6.5.27`** (2026-08-17, ecosystem-wide ML/AI-arc realign ahead of
+  the arc reopening). `cyrius lib sync --full` re-vendored the whole version-matched stdlib
+  snapshot, clearing the toolchain-drift and `./lib/ shadows version-pinned` warnings.
+  Suite green at the new pin, identical to the pre-bump baseline; the frozen 1.0 API is untouched.
+
+### Fixed
+
+- **`cyrius test` was gating nothing — the real M1–M5 suite had never run.** `cyrius test`
+  auto-discovers `tests/*.tcyr`; it does **not** run `[build].test`. prajna had the layout
+  inverted: the 34 finite-difference assertions lived in `src/test.cyr` (the `[build].test`
+  entry) while `tests/prajna.tcyr` was still the 2-assertion placeholder `cyrius init`
+  generates — `assert(1, "true is true")` and `assert_eq(1 + 1, 2, "math works")`. Local runs
+  and CI both reported **`2 passed, 0 failed`** and called it green. The suite is now in
+  `tests/prajna.tcyr` where it is actually discovered (**34/34**, ~3.8 s) and `src/test.cyr`
+  is a stub carrying a comment that says why. CI's own inline note ("bare `cyrius test` runs
+  the `[build].test` entry AND auto-discovers `tests/*.tcyr`") was wrong on the first half.
+- **`src/test.cyr` did not compile** — 12 reachable undefined functions. Its include list
+  stopped at `src/text.cyr`, missing `src/textmaml.cyr` (`tm_*`, M4.b) and `src/ewc.cyr`
+  (`ec_*`, M5): the M4/M5 *assertions* were added without their *includes*. Invisible for the
+  same reason as above — nothing ever built it.
+- **M2.c.2's assertion was false at the schedule it ran.** The in-test copy used a materially
+  weaker setup than the `main.cyr` demo that proved the milestone — `nm_config(1, 16, 8, 8)`,
+  300 meta-steps, meta-batch 12, 10 eval tasks, against the demo's `nm_config(1, 40, 10, 10)`,
+  1000 steps, meta-batch 16, 20 eval tasks — and 300 steps of a 16-unit net does not drive
+  held-out adapt loss below its random-init value. Realigned to the demo's schedule verbatim,
+  with a comment requiring the two to stay in lockstep. ⚠ **Not caused by the pin bump**: a
+  control build with the original hand-written `f64_sin` polyfill restored under a
+  non-reserved name fails this assertion identically, and the `main.cyr` demo — the
+  proof-of-record — reports `RESULT: PASS` at 6.5.27 with every FD gate green.
+
+### Changed
+
+- **`src/sine.cyr`: the hand-written `f64_sin` polyfill is deleted; the toolchain intrinsic
+  takes the name.** Forced, not chosen — cyrius reserves `f64_sin` (an x86_64 intrinsic, with
+  a stdlib aarch64 polyfill since v6.4.16), so the local `fn f64_sin` became a hard parse
+  error: *"cannot be used as an identifier"*. The public contract in `docs/api.md` is
+  unchanged — `f64_sin(x)` still resolves, and is more accurate than the 8-term Taylor
+  expansion (~6e-8 at |r|=π) it replaces, which is why the 1e-5 `sine_validate` band and the
+  FD gates are unaffected. `f64_pi()` stays local. attn11's hearing lane already consumes the
+  same intrinsic.
+
+- **Substrate dependency set brought current: `tyche` 0.1.1 -> 1.0.1, `rosnet` 0.2.0 -> 1.1.1,
+  `akshara` 0.1.0 -> 1.0.2.** All three cut **1.0.0** in early July and froze their public surfaces;
+  no consumer had moved off the pre-1.0 tags, so the freeze was real and its propagation was not.
+  prajna sits in the last release wave, downstream of all three. This is a tag realign with no behavior change — every symbol
+  prajna calls is inside the frozen sets. Verified each bump took rather than merely built: vendored
+  `lib/tyche.cyr` at `1.0.1`, `lib/rosnet.cyr` at `1.1.1`, `lib/akshara.cyr` at `1.0.2`.
+  Suite **34/34**, unchanged.
+
 ## [1.0.0] — 2026-06-24
 
 **First stable release.** prajna is the AGNOS family's sovereign **meta-learning / learn-to-learn**

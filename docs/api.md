@@ -53,7 +53,10 @@ to gate them safely. See [`examples/`](../examples/) for a standalone consumer.
   `nm_query_grad_adapted()`, `nm_rpass(vW1,vb1,vW2,vb2)` (the HVP), `nm_meta_grad()`,
   `nm_meta_loss()`; gates `nm_grad_gate()`, `nm_hvp_gate()`, `nm_meta_grad_gate()`,
   `nm_2nd_observable()`; accessors `nm_meta_val/nm_fomaml_val/nm_hvp_val/nm_param_ptr`.
-- **Sine few-shot (M2.c)** `sine.cyr`: `f64_sin(x)`, `f64_pi()`, `sine_validate()`,
+- **Sine few-shot (M2.c)** `sine.cyr`: `f64_pi()`, `sine_validate()`,
+  (`f64_sin(x)` is still part of this surface and still resolves, but as of 2026-08-17 it
+  is the **Cyrius intrinsic**, not a prajna definition — the name is reserved by the
+  toolchain, so `sine.cyr` can no longer define it. Same contract, better accuracy.)
   `sine_sample_task()`, `sine_init_params()`, `sine_sanity()`, `sine_eval(n,seed)`,
   `sine_opt_init()`, `sine_train_batch_step(B,mlr)` / `sine_train_batch_step_m(B,mlr,full)`,
   `sine_benchmark(full)`.

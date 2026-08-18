@@ -1,29 +1,23 @@
 # prajna — M2.c: sine-wave few-shot meta-learning (the canonical MAML demo) on the
-# verified nonlinear-MAML + R-operator engine (mamlnl.cyr), with a sovereign f64_sin.
+# verified nonlinear-MAML + R-operator engine (mamlnl.cyr), on the toolchain f64_sin intrinsic.
 #
 # A "task" is a sine y = A·sin(x + φ) with A∈[0.1,5], φ∈[0,π]; each task gives K support
 # and K query points (x∈[-5,5]). MAML meta-learns an MLP initialization that adapts to a
-# new sine in a few inner steps. M2.c.1 (here): the f64_sin primitive, the task sampler,
+# new sine in a few inner steps. M2.c.1 (here): the task sampler,
 # and proof the engine GENERALIZES — the three FD gates pass at the sine config (K=1).
 
-# --- sovereign sin: range-reduce to [-π,π], 8-term Taylor (err ~6e-8 at |r|=π) ---
-fn f64_pi(): i64 { return f64_div(f64_from(245850922), f64_from(78256779)); }   # π to ~1e-16
-fn f64_sin(x): i64 {
-    var twopi = f64_mul(f64_from(2), f64_pi());
-    var k = f64_floor(f64_add(f64_div(x, twopi), f64_div(f64_from(1), f64_from(2))));  # round
-    var r = f64_sub(x, f64_mul(k, twopi));            # r ∈ [-π, π]
-    var nr2 = f64_sub(f64_from(0), f64_mul(r, r));    # -r²
-    var term = r; var s = r;                          # sin(r) = Σ r^(2n+1)·(-1)^n / (2n+1)!
-    term = f64_mul(term, f64_div(nr2, f64_from(6)));   s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(20)));  s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(42)));  s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(72)));  s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(110))); s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(156))); s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(210))); s = f64_add(s, term);
-    term = f64_mul(term, f64_div(nr2, f64_from(272))); s = f64_add(s, term);
-    return s;
-}
+# --- pi, and the toolchain's f64_sin ---
+#
+# `f64_sin` used to be a hand-written 8-term Taylor polyfill right here (range-reduced
+# to [-pi,pi], err ~6e-8 at |r|=pi), written when Cyrius had no f64 transcendentals.
+# It is gone: cyrius made `f64_sin` a **reserved** name — an intrinsic on x86_64, with a
+# stdlib aarch64 polyfill since v6.4.16 (`lib/math.cyr`, `_f64_sin_polyfill`) — so the
+# local definition became a hard parse error ("cannot be used as an identifier"), not a
+# shadowing choice. The public contract in `docs/api.md` is unchanged; `f64_sin(x)` still
+# resolves and is now MORE accurate than the polyfill it replaced, which is why the 1e-5
+# `sine_validate` band and the FD gates are unaffected. attn11's hearing lane consumes the
+# same intrinsic.
+fn f64_pi(): i64 { return f64_div(f64_from(245850922), f64_from(78256779)); }   # pi to ~1e-16
 
 # |got - want| <= tol
 fn sine_close(got, want, tol): i64 { return f64_le(f64_abs(f64_sub(got, want)), tol); }

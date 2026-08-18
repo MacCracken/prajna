@@ -13,9 +13,33 @@ and `SECURITY.md`. (M1–M5 = 0.1.0–0.5.0; hardening = 0.6.0–0.6.3; 0.9.0 = 
 
 ## Toolchain
 
-- **Cyrius pin**: `6.2.39` (in `cyrius.cyml [package].cyrius`; set by `cyrius init`).
+- **Cyrius pin**: `6.5.27` (in `cyrius.cyml [package].cyrius`; set by `cyrius init`).
 - CI/release install the toolchain via upstream `install.sh` (patra reference).
 
+**Pin bumped to `6.5.27` 2026-08-17** (ecosystem-wide ML/AI-arc realign, ahead of the arc reopening). `cyrius lib sync --full` re-vendored the whole version-matched stdlib snapshot; suite re-verified green at the new pin.
+
+
+⛔ **The gate that reported green was gating nothing, and the bump is what exposed it.**
+`cyrius test` auto-discovers `tests/*.tcyr` and does **not** run `[build].test`. prajna had
+this inverted: the 34 M1-M5 finite-difference assertions sat in `src/test.cyr` while
+`tests/prajna.tcyr` was still the 2-assertion `cyrius init` placeholder, so every local run
+and every CI run reported `2 passed, 0 failed`. Three defects were hiding behind it, all
+pre-existing:
+
+1. `src/test.cyr` **did not compile** — 12 reachable undefined functions; its include list
+   was missing `src/textmaml.cyr` (M4.b) and `src/ewc.cyr` (M5).
+2. **M2.c.2's assertion was false at its own schedule** — the in-test copy ran a much weaker
+   setup than the `main.cyr` demo that proved the milestone (`nm_config(1,16,8,8)`, 300 steps,
+   meta-batch 12, 10 eval tasks vs the demo's `nm_config(1,40,10,10)`, 1000 steps, batch 16,
+   20 eval tasks). A control build with the original `f64_sin` polyfill restored under a
+   non-reserved name fails it **identically**, so the pin bump is exonerated.
+3. `f64_sin` is now a **reserved** Cyrius intrinsic, so `src/sine.cyr`'s hand-written Taylor
+   polyfill was a hard parse error and is deleted; the intrinsic takes the name.
+
+The suite now lives in `tests/prajna.tcyr` where it is discovered: **34/34 green, ~3.8 s**.
+The `main.cyr` demo — the proof-of-record for M1-M5 — runs green at 6.5.27 end to end
+(every FD gate PASS, M2.c.2 `RESULT: PASS`, learned optimizers, text few-shot, EWC replay),
+so the science is intact; it was the *instrument* that was broken.
 ## Surface
 
 - `src/meta.cyr` — **M1**: scalar quadratic MAML meta-gradient (pure scalar f64).

@@ -4,7 +4,7 @@ version = "${file:VERSION}"
 description = "prajna — sovereign meta-learning / learn-to-learn ML reference in Cyrius (the family's first second-order meta-gradient; ∂/∂θ through an inner SGD step)"
 license = "GPL-3.0-only"
 language = "cyrius"
-cyrius = "6.2.39"
+cyrius = "6.5.27"
 repository = "https://github.com/MacCracken/prajna"
 
 [build]
@@ -29,14 +29,14 @@ stdlib = ["string", "fmt", "alloc", "io", "vec", "str", "syscalls", "assert", "b
 # even though prajna only calls rosnet's tensor/linear ops directly (tentib pattern).
 [deps.tyche]
 git = "https://github.com/MacCracken/tyche"
-tag = "0.1.1"
+tag = "1.0.1"
 modules = ["dist/tyche.cyr"]
 
 # Dense f64 tensor algebra + the linear layer fwd/bwd that M2's MAML meta-gradient
 # backprops THROUGH (the second-order pass is hand-derived on these first-order ops).
 [deps.rosnet]
 git = "https://github.com/MacCracken/rosnet"
-tag = "0.2.0"
+tag = "1.1.1"
 modules = ["dist/rosnet.cyr"]
 
 # Sovereign tokenizer (अक्षर) — the shared text→token-id layer (with attn11/tarka/tentib).
@@ -44,5 +44,5 @@ modules = ["dist/rosnet.cyr"]
 # symbols (secure_read_file/read_stdin/file_seek) are stubbed in the build units.
 [deps.akshara]
 git = "https://github.com/MacCracken/akshara"
-tag = "0.1.0"
+tag = "1.0.2"
 modules = ["dist/akshara.cyr"]
