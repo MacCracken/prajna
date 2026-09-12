@@ -4,7 +4,7 @@ version = "${file:VERSION}"
 description = "prajna — sovereign meta-learning / learn-to-learn ML reference in Cyrius (the family's first second-order meta-gradient; ∂/∂θ through an inner SGD step)"
 license = "GPL-3.0-only"
 language = "cyrius"
-cyrius = "6.5.27"
+cyrius = "6.6.2"
 repository = "https://github.com/MacCracken/prajna"
 
 [build]

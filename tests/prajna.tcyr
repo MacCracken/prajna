@@ -134,7 +134,7 @@ fn main() {
     var loa = lo_eval_learned(15, 7777);
     assert(fd_le_finite(loa, lob), "M3.b: meta-training improves the learned optimizer");
     assert(fd_le_finite(loa, lo_eval_sgd(15, 7777, f64_div(f64_from(3), f64_from(10)))),
-           "M3.b: learned optimizer beats fixed-lr SGD");
+      "M3.b: learned optimizer beats fixed-lr SGD");
 
     # ---- M3.c: recurrent-optimizer two-recurrence BPTT + meta-train ----
     lo_set_task(f64_from(1), f64_from(2), f64_from(0));

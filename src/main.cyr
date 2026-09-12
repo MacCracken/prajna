@@ -274,7 +274,7 @@ fn main() {
     puts("  initial mean NLL = "); print_f6(tx_forward()); nl();
     var tg = tx_gate();
     if (tg == 1) { puts("  GATE: PASS (embedding+head+softmax-xent backprop matches FD on all ");
-                   fmt_int(tx_np()); puts(" params)"); nl(); }
+        fmt_int(tx_np()); puts(" params)"); nl(); }
     else         { puts("  GATE: FAIL"); nl(); }
 
     # ---- M4.b: MAML over text shift-tasks (FOMAML) — few-shot text adaptation ----
