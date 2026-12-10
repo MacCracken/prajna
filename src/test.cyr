@@ -1,9 +1,10 @@
 # prajna — [build].test entry.
 #
-# Intentionally a stub. `cyrius test` auto-discovers tests/*.tcyr and does NOT run this
-# file, so a real suite here is a suite that never executes — which is exactly what
-# happened between M4 and 2026-08-17. The M1-M5 finite-difference gates live in
-# tests/prajna.tcyr. Add new cases THERE.
+# Intentionally a stub. Before cyrius 6.6.17 `cyrius test` auto-discovered tests/*.tcyr
+# and did NOT run this file, so a real suite here was a suite that never executed — which
+# is exactly what happened between M4 and 2026-08-17. Since 6.6.17 bare `cyrius test`
+# also runs this entry (it reports as a second, assertion-free suite), but the M1-M5
+# finite-difference gates stay in tests/prajna.tcyr. Add new cases THERE.
 
 fn main() {
     return 0;

@@ -1,7 +1,8 @@
 # prajna test suite — the M1-M5 finite-difference gates.
 #
-# ⚠ THIS FILE IS THE GATE. `cyrius test` auto-discovers tests/*.tcyr; it does NOT run
-# [build].test. Until 2026-08-17 the real suite lived in src/test.cyr and this file was
+# ⚠ THIS FILE IS THE GATE. `cyrius test` auto-discovers tests/*.tcyr; before cyrius
+# 6.6.17 it did NOT run [build].test. Until 2026-08-17 the real suite lived in
+# src/test.cyr and this file was
 # the 2-assertion placeholder `cyrius init` generates ("true is true", "1+1==2"), so
 # `cyrius test` — and therefore CI — reported green while gating nothing. Every FD check
 # below had never executed in CI. Keep the real assertions HERE.

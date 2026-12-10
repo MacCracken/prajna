@@ -4,6 +4,41 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.3] — 2026-12-10
+
+### Changed
+
+- **Toolchain `6.6.2` → `6.7.18`; substrate tags `tyche` 1.0.1 → 1.2.2, `rosnet` 1.1.1 → 1.4.1,
+  `akshara` 1.0.2 → 1.3.1.** `cyrius lib sync --full` re-vendored the 6.7.18 stdlib snapshot (the eleven
+  `./lib/ shadows version-pinned` warnings are gone) and `cyrius deps` re-vendored the three deps; each
+  `lib/<dep>.cyr` carries the new `# Version:` header and its `cyrius.lock` hash matches the file.
+  `cyrius.lock` was regenerated so it pins only the new tags' commits — re-resolving had kept the old
+  tags' pins beside them. No source change was needed: prajna uses no `!` operator (6.7.3 made a lone `!`
+  real; the one `!` in the tree is in a comment in `src/fdgate.cyr`), no newly reserved word (`trait`,
+  `const`, `true` / `false`, `do`, `dyn`), no narrow typed pointer (6.7.8), no struct (6.7.10) and no
+  `f32` (6.7.6). The agnos build's `undefined function '_agnos_getenv'` warning is gone at 6.7.18.
+- **Comments in `src/test.cyr` and `tests/prajna.tcyr`** no longer say that `cyrius test` skips the
+  `[build].test` entry: since cyrius 6.6.17 a bare `cyrius test` runs it too. The FD gates stay in
+  `tests/prajna.tcyr`; the stub now reports as a second, assertion-free suite.
+- **The demo's M5 continual-learning losses moved in the fourth significant figure** because the
+  toolchain's `f64_tanh` changed: cyrius 6.6.13 folded ganita 1.2.11, whose tanh is fdlibm's `expm1`
+  form, not the `(e^x − e^−x)/(e^x + e^−x)` quotient that cancelled just above its small-argument cutoff.
+  The last-bit differences compound over M5's 5,000 SGD steps. Task-A loss after fitting A
+  0.053933 → 0.053706, after naive B-training 0.558376 → 0.558715, after replay B-training
+  0.000060 → 0.000059, after EWC B-training 0.647179 → 0.647295; the task-B losses (0.174659 / 0.178233)
+  and the result (replay retains task A) are unchanged. Every other line of the demo, every FD gate
+  included, is byte-identical to the 6.6.2 build. A control build at 6.7.18 with the old quotient-form
+  tanh restored as a last definition prints the 6.6.2 demo byte for byte; the old dep tags at 6.7.18 do
+  not, so the deps play no part. The rounded figures in `docs/benchmarks.md` (0.56 forgot vs 0.00006
+  retained) still hold.
+- **Checks, 6.6.2 → 6.7.18:** host and `--agnos` builds OK → OK; `cyrius test` 1 suite → 2 suites, with
+  the FD-gate suite at **34/34 → 34/34** (its output byte-identical) plus the `[build].test` stub;
+  `src/test.cyr` built and run OK → OK; `cyrius fuzz` 1 passed → 1 passed; `cyrius lint` on `src/*.cyr`
+  0 warnings → 0; the DCE demo build, the bench and fuzz binaries, the `--agnos` build of
+  `tests/prajna.tcyr` and `examples/gate_consumer.cyr` (its output byte-identical) all build and run.
+  The binaries are larger — the demo 271,872 → 432,864 bytes, 128,512 → 158,432 with DCE. Both halves of
+  the move add code: the same demo built at 6.7.18 against the old dep tags is 378,192 bytes.
+
 ## [1.0.2] - 2026-09-11
 
 ### Changed
