@@ -5,6 +5,9 @@
 
 ## Version
 
+**1.0.4** (2026-12-21) — cyrius 6.7.24 and akshara 1.3.3, no source change; the demo's output is
+identical on x86_64. (1.0.1 to 1.0.3 were toolchain and dep moves too.)
+
 **1.0.0** — **first stable release**, cut 2026-06-24. The complete sovereign meta-learning
 reference: M1–M5 (2nd-order MAML / learned optimizers / text few-shot / continual learning),
 hardened across the 0.6.x arc, public API frozen ([`api.md`](../api.md) + ADR 0001). Shipped
@@ -13,7 +16,7 @@ and `SECURITY.md`. (M1–M5 = 0.1.0–0.5.0; hardening = 0.6.0–0.6.3; 0.9.0 = 
 
 ## Toolchain
 
-- **Cyrius pin**: `6.5.27` (in `cyrius.cyml [package].cyrius`; set by `cyrius init`).
+- **Cyrius pin**: `6.7.24` (in `cyrius.cyml [package].cyrius`; set by `cyrius init`).
 - CI/release install the toolchain via upstream `install.sh` (patra reference).
 
 **Pin bumped to `6.5.27` 2026-08-17** (ecosystem-wide ML/AI-arc realign, ahead of the arc reopening). `cyrius lib sync --full` re-vendored the whole version-matched stdlib snapshot; suite re-verified green at the new pin.

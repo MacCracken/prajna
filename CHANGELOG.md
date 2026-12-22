@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.4] — 2026-12-21
+
+### Changed
+
+- **Toolchain `6.7.18` → `6.7.24`; `akshara` 1.3.1 → 1.3.3.** `lib/` is the full 6.7.24 snapshot plus the three deps and `cyrius.lock` is regenerated. No source
+  change. The demo's output is identical on x86_64, and all 36 assertions pass.
+
 ## [1.0.3] — 2026-12-10
 
 ### Changed

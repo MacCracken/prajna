@@ -4,7 +4,7 @@ version = "${file:VERSION}"
 description = "prajna — sovereign meta-learning / learn-to-learn ML reference in Cyrius (the family's first second-order meta-gradient; ∂/∂θ through an inner SGD step)"
 license = "GPL-3.0-only"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 repository = "https://github.com/MacCracken/prajna"
 
 [build]
@@ -44,5 +44,5 @@ modules = ["dist/rosnet.cyr"]
 # symbols (secure_read_file/read_stdin/file_seek) are stubbed in the build units.
 [deps.akshara]
 git = "https://github.com/MacCracken/akshara"
-tag = "1.3.1"
+tag = "1.3.3"
 modules = ["dist/akshara.cyr"]
