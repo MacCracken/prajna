@@ -1,169 +1,222 @@
 # prajna — Roadmap
 
-> Milestone plan through v1.0. State lives in [`state.md`](state.md); this file is
-> the sequencing — what ships, in what order, against what dependency gates.
+> **Open work only**, in the order to do it. The reference is complete and its API is frozen
+> since 1.0.0. What shipped, milestone by milestone with its numbers, is in
+> [`CHANGELOG.md`](../../CHANGELOG.md); the current version, pins and module list are in
+> [`state.md`](state.md); measured results are in [`../benchmarks.md`](../benchmarks.md).
 >
 > **Thesis:** prove the family's **first second-order / nested gradient** — the
 > meta-gradient, differentiating a loss *through* an inner SGD step (MAML /
 > learned-optimizer) — is expressible assembly-up in everything-is-i64 Cyrius,
 > hand-derived and finite-difference-gated over a two-level computation.
 
-## v1.0 criteria (mirrors tarka / tentib)
+## Rules for every change
 
-- [ ] Public meta-learning API frozen — documented + tested
-- [ ] Every hand-derived backward (incl. the **second-order** meta-grad) finite-difference grad-checked
-- [ ] Benchmarks captured in `docs/benchmarks.md` (vs the MAML sine-regression reference)
-- [ ] At least one downstream consumer green
-- [ ] CHANGELOG complete from v0.1.0 onward
-- [ ] Security audit pass (`docs/audit/YYYY-MM-DD-audit.md`)
+- **The API is frozen** ([ADR 0001](../adr/0001-api-freeze.md), [`../api.md`](../api.md)).
+  Extend it with new functions, never with a changed signature. A new public function or
+  module is a minor; fixes, docs and pin sweeps are patches; a breaking change is a 2.0.
+- **The gates are the contract, not the digits.** Every hand-derived gradient has a
+  finite-difference (FD) gate through `src/fdgate.cyr`, which fails on NaN and Inf.
+- **The gates live in `tests/prajna.tcyr`.** `src/test.cyr` is a stub on purpose.
+- **The sine meta-training block in `tests/prajna.tcyr` must mirror `src/main.cyr`**, same
+  network and same schedule. A weaker schedule made that assertion false once. The forgetting
+  runs (`ec_*`) use the demo's schedule too. The first-order sine, learned-optimizer and text
+  blocks are deliberately shorter than the demo's; do not "align" them.
 
-## Milestones
+```sh
+cyrius deps
+cyrius build src/main.cyr build/prajna && ./build/prajna   # exit 0 = every gate passes
+cyrius test                                                # the FD gates, a few seconds
+```
 
-### M0 — Scaffold (v0.1.0) — ✅ shipped 2026-06-24
-- `cyrius init` scaffold; identity + the attn11/tarka/tentib boundary documented.
-- Name = `prajna` (प्रज्ञा), completing the cognition cluster pramana → tarka → prajna.
+CI also runs `tests/prajna.bcyr`, and `tests/prajna.fcyr` under `timeout 10`.
 
-### M1 — Scalar second-order meta-gradient — ✅ shipped in **0.1.0** (2026-06-24)
-The minimal **exact** proof of the primitive, pure scalar f64 (no rosnet):
-- `src/meta.cyr` — scalar quadratic MAML; analytic **second-order** meta-gradient
-  `dM/dt = Lq'(t')·(1 − α·Ls'')`. **FD gate** green (analytic `−1.919999` vs FD
-  `−1.920000`); FOMAML differs by `0.48` (the second-order term is *observably real*);
-  meta-descent `θ: 0.5 → 3.499` to the optimum `3.5`. Released as part of `0.1.0`.
+---
 
-### M2 — MAML few-shot regression on rosnet (→ v0.2.0)
-Scale the primitive from scalar to a real model. Broken into verified sub-bites:
-- **M2.a — linear-MAML on rosnet — ✅ landed 2026-06-24** (`src/maml.cyr`). Wired
-  `rosnet` 0.2.0 + `tyche` 0.1.1 (prajna is now a sibling-on-rosnet). Single linear
-  layer (K=3→1, MSE, one inner SGD step); the second-order meta-grad
-  `dLq/dθ = gθ' − α·(H_s·gθ')` hand-derived, the HVP `H_s·v` computed with one extra
-  `linear_fwd`+`linear_bwd` (constant Hessian for linear+MSE). **FD gate matches on
-  all 4 params exactly**; FOMAML wrong-signed on `W[0]` (`−0.393` vs `+0.031`);
-  meta-descent monotone. `cyrius test` gates M1 + M2.a.
-- **M2.b — MLP + nonlinearity** (the θ-dependent Hessian). Sub-split:
-  - **M2.b.1 — tanh MLP forward + first-order backprop — ✅ landed 2026-06-24**
-    (`src/mlp.cyr`): K=2→H=3→1 tanh MLP on rosnet; hand-derived ∇Ls **FD-gated on all
-    13 params**. Added the `ganita` stdlib module (`f64_tanh`). The nonlinear foundation.
-  - **M2.b.2 — the R-operator HVP / double-backward — ✅ landed 2026-06-24**
-    (`src/mamlnl.cyr`): the θ-dependent Hessian's HVP `H_s·v` via the hand-derived
-    **Pearlmutter R-operator**, then the full second-order meta-grad `gθ' − α·(H_s·gθ')`
-    through the MLP's inner step. Equations confirmed three ways + NumPy FD cross-check;
-    **three-level FD gate all green** (∇Ls / HVP-vs-FD-of-gradient / meta-grad-vs-FD-of-
-    meta-loss); FOMAML observably differs; meta-descent monotone. **M2.b complete.**
-- **M2.c — sine-task few-shot meta-learning** (the demonstration). Sub-split:
-  - **M2.c.1 — sine substrate + engine generalization — ✅ landed 2026-06-24**
-    (`src/sine.cyr`): sovereign `f64_sin` (range-reduced Taylor, validated), the sine-task
-    sampler (`y=A·sin(x+φ)` via `tyche`), and the `nm_config` refactor making the engine
-    dimension/data-configurable. The three FD gates pass at the sine config (K=1, H=8) on a
-    sampled task — the verified R-operator generalizes.
-  - **M2.c.2 — the meta-training loop — ✅ landed 2026-06-24** (`src/sine.cyr`):
-    meta-train the MLP initialization across sampled sine tasks (full 2nd-order meta-grad
-    + 16-task meta-batch SGD). Held-out 10-shot adaptation loss descends **monotonically
-    2.48 → 1.56** over 1000 steps — meta-training measurably improves few-shot adaptation
-    ("MAML works on AGNOS"). Inner lr configurable; test asserts the improvement.
-  - **M2.c.3 — the benchmark — ✅ landed 2026-06-24** (`src/sine.cyr`): full-2nd-order vs
-    FOMAML from an identical init+schedule. **Honest-negative finding: at this tiny scale
-    they are statistically equivalent** (full `1.692` vs FOMAML `1.690`, |diff| ~0.1%) —
-    the HVP buys little here, exactly Finn et al. 2017's FOMAML result. (Reptile is
-    degenerate at one inner step — needs a multi-step inner loop, deferred.) **M2 complete.**
+## Start here — a hardening audit
 
-> **▶ M1 + M2 SHIPPED as `0.2.0` (2026-06-24).** The second-order meta-gradient is proven
-> scalar → linear → nonlinear (R-operator) and demonstrated on sine few-shot meta-learning.
+**Why.** The last audit is from June ([`audit-0.6.md`](audit-0.6.md)). The sibling libraries
+and references each had one in November; prajna did not. Some of its instruments measure
+nothing:
 
-### M3 — Learned optimizer (→ v0.3.0)
-The second realization of learn-to-learn: meta-learn the *update rule* (a small net that
-emits the optimization step) rather than the *initialization* ("learning to learn by
-gradient descent by gradient descent", Andrychowicz 2016). Sub-split:
-- **M3.a — the BPTT meta-gradient core — ✅ landed 2026-06-24** (`src/lopt.cyr`): a 1→6→1
-  tanh optimizer `g_φ` (gradient → update), unrolled 8 steps on a quadratic optimizee;
-  meta-loss = Σ optimizee losses; meta-grad `∂L/∂φ` via the hand-derived **BPTT** recurrence
-  (`dg·a` routes through the optimizee Hessian). **FD-gated on all 19 params** (first build).
-- **M3.b — meta-train the optimizer; it beats SGD — ✅ landed 2026-06-24** (`src/lopt.cyr`):
-  meta-train `φ` (meta-batch SGD over the BPTT grad, **gradient-clipped** for stability) across
-  sampled quadratics. Held-out trajectory loss **23.1 → 0.096**; the meta-trained optimizer
-  **beats the best fixed-lr SGD** (0.096 vs 0.107) — genuine "learning to learn." Test asserts
-  the improvement + the SGD-beat.
-- **M3.c — recurrent (RNN) optimizer — ✅ landed 2026-06-24** (`src/lrnn.cyr`): the Andrychowicz
-  canonical — a hidden state carried across optimization steps (vanilla-RNN cell; LSTM = same
-  idea + gates). Meta-grad via BPTT through **two coupled recurrences** (θ-trajectory `D` +
-  state `ds`). **FD-gated on all 29 params** (first build); meta-trains to **0.085**, beating
-  both the feedforward optimizer (0.096) and SGD (0.107). **M3 complete.**
+- `tests/prajna.bcyr` times an empty function.
+- `tests/prajna.fcyr` passes four bytes to a function that ignores them.
+- **One gate checks nothing.** `sine_sanity` (`src/sine.cyr`) runs the Hessian-vector gate at
+  the sine configuration, but `nm_config` allocates a zero direction (`NvW1`, `Nvb1`, `NvW2`,
+  `Nvb2`) and nothing fills it, so `nm_hvp_gate` compares 0 with 0. Proof (2026-12-22): with a
+  factor 2 removed from the R-pass (`nm_rpass`) that gate still passes, and with a random
+  direction it fails. The full meta-gradient gate catches the same error, so no result is
+  wrong, but "3 gates pass on a sampled task" in `docs/benchmarks.md` claims too much. The
+  fixed-size gate (`nm_init`) does fill its direction.
+- **`ec_forward` and `ec_backward` have no size check.** `ec_init` (`src/ewc.cyr`) sizes their
+  buffers for 8 rows. With more active rows they overwrite the weight snapshot, the Fisher
+  values and whatever was allocated next, with no error.
 
-> **▶ M3 SHIPPED as `0.3.0` (2026-06-24).** Meta-learning the update rule — feedforward and
-> recurrent learned optimizers, hand-derived BPTT, FD-gated, beating hand-tuned SGD.
+**Approach.** One patch, with no change to any result. Use the siblings' method: plant one
+wrong term at a time in each hand-written backward pass, and check that a gate fails.
 
-### M4 — Text few-shot / attn11 tie-in (→ v0.4.0)
-Meta-learn over a tiny LM few-shot task; the bridge into the ML family (shared `akshara`
-tokenizer). Sub-split:
-- **M4.a — the text-model foundation — ✅ landed 2026-06-24** (`src/text.cyr`): wired
-  `akshara` (the family tokenizer); a tiny next-token LM = token embedding → linear head →
-  softmax cross-entropy (ported from attn11). Hand-derived backprop incl. the embedding
-  scatter-gradient — **FD-gated on all 72 params** ("hello world" → V=8, M=10 pairs).
-- **M4.b — MAML over text tasks — ✅ landed 2026-06-24** (`src/textmaml.cyr`): each task =
-  a cyclic shift map `next[c]=(c+k) mod V`; FOMAML meta-learns an init that adapts to a new
-  shift in **one inner step**. Held-out few-shot adaptation NLL **2.37 → 0.49** (~79%, monotone)
-  — "MAML works on text," sovereignly. Gradient-clipped meta-batch SGD; test asserts the
-  improvement. **M4 complete.**
+**Steps.**
+1. In `sine_sanity`, fill the direction with random values (`t_randn`) before `nm_hvp_gate`.
+   Do it after `sine_sample_task`, so the sampled task stays the same. The demo seeds again
+   after this gate, so its output does not move (tried: byte-identical, and the gate passes).
+2. Replace the empty benchmark with four real rows, and record them before changing anything
+   else: the nonlinear meta-gradient, the learned-optimizer unroll, one text meta-step, and one
+   step of the forgetting model.
+3. Replace the empty fuzz body with random shapes through `nm_config` and random parameters
+   through the three gates. Fill the direction there too. Inputs 1–4, hidden units and rows
+   1–8, and parameter sd 0.5, 1 and 2 are safe: 600 such shapes took 0.39 s with no false
+   failure, well inside CI's 10 s.
+4. Bound `ec_forward` and `ec_backward` by the row count their buffers were allocated for (kept
+   in a global, not a literal 8: the replay work below allocates larger ones). Past the bound,
+   `ec_forward` can return NaN, which every gate rejects, and `ec_backward` can return without
+   writing. The alternative is to state the limit in `docs/api.md`.
+5. Plant the mutants. First one: drop the `(1 − h²)` factor in `ec_backward`.
+6. In both harness files, call `main` from a bare statement and exit through `SYS_EXIT`, not
+   the literal 60. On agnos 60 is not exit.
 
-> **▶ M4 SHIPPED as `0.4.0` (2026-06-24).** Text few-shot meta-learning on the shared
-> `akshara` tokenizer — prajna is wired into the ML family's data layer (attn11/tarka/tentib).
+**Done when:**
+- `docs/audit/<date>-audit.md` (a new folder here) lists the findings above, each mutant and
+  the gate that killed it, with every survivor explained;
+- `cyrius bench` prints the four rows, and the fuzz harness fails when a gate is broken on
+  purpose;
+- the demo's output is unchanged.
 
-### M5 — Continual-learning durability — ✅ landed 2026-06-24 (`src/ewc.cyr`)
-The "don't catastrophically forget" safety glue. A 1→8→1 tanh MLP (backprop FD-gated) fits
-task A, then task B:
-- **Naive** sequential B forgets A (loss 0.05 → 0.56).
-- **Experience replay** (interleaving A's data) retains A essentially perfectly (→ 0.00006)
-  while fitting B (0.178) — the robust durability method.
-- **EWC** (diagonal-Fisher quadratic penalty, Kirkpatrick 2017) implemented + FD-gateable, but
-  **honest-negative at this single-layer toy scale** (0.65, ≈ naive — the Fisher concentrates
-  on shared output weights). Replay is the method that works here.
+**Tried** (2026-12-22, scratch copy). Scaling every analytic gradient by 1 + e fails every gate
+at e = 0.5%, and all but the second-order one at 0.1%, so the tolerances are tight and need no
+change. Five single-term mutants, the first one above included, were each killed by at least
+one gate.
 
-> **▶ M5 SHIPPED as `0.5.0` — M1–M5 ROADMAP COMPLETE (2026-06-24).** The full meta-learning
-> reference: 2nd-order MAML (scalar→linear→nonlinear R-operator), learned optimizers (feedforward
-> + recurrent BPTT), text few-shot on `akshara`, and continual-learning durability.
+**Needs** nothing. The small corrections at the end of this file can ride the same patch.
 
-## 0.6.x — Hardening arc (audit / hardening / security / refactor) — done
+---
 
-The hardening pass that preceded 1.0, each theme its own patch. Grounded in the full-codebase
-audit in [`audit-0.6.md`](audit-0.6.md) (key finding: the FD gates were **NaN-blind** — a NaN
-gradient silently *passed*; `f64_le(NaN,x)==1`).
+## After that — how many old examples does replay need?
 
-- **0.6.0 — Audit + NaN-safe gates — ✅ landed 2026-06-24** (fixes audit **N-1**): the audit
-  doc + `src/fdgate.cyr` (`fd_finite`/`fd_match`/`fd_exceeds` via NaN-safe `f64_gt`). All 9 gates
-  + 3 observables routed through it; a NaN/Inf gradient now *fails* the gate (was: silently
-  passed). Negative test asserts the rejection; all M1–M5 gates stay green.
-- **0.6.1 — Numerical robustness — ✅ landed 2026-06-24** (**N-2, N-3**): floored `ln`'s arg in
-  softmax-xent (no `-Inf` on underflow); `fd_le_finite` guards all 12 training-monotonicity
-  checks (a diverged NaN result now *fails* instead of passing); `print_f6` names `nan`/`±inf`.
-- **0.6.2 — Security / supply-chain — ✅ landed 2026-06-24** (**S-1, M-1**): `SECURITY.md` threat
-  model (no untrusted input, non-crypto PRNG, stubbed loaders) + dep-pin audit (all first-party,
-  pinned at latest); scratch buffers sized by `max(Ms,Mq)·max(K,H)` so `Ms≠Mq` can't overrun.
-- **0.6.3 — Refactor — ✅ landed 2026-06-24** (**R-2, R-3**): the FD-gate infrastructure
-  (`fd_central`/`fd_eps`/`ften`) is centralized in `fdgate.cyr`; `ften`/`ften2` duplicates gone.
-  R-1 (segment addressers) + the per-gate perturb loop left in-module by design (reference
-  readability > DRY; the forward call would need function-value indirection). All gates green.
+**What is wrong today.** The headline "replay retains task A, 0.56 against 0.00006" is one
+seed, and the replay buffer holds **all four** points of task A (`ec_init` copies them into
+`EC_Xab`). That is training on both tasks at once, not a small memory. The verdict that EWC
+(the Fisher penalty) fails also comes from the task: a four-point zigzag can only be
+memorized, so nothing learned from one point helps another. On that task, over 20 random
+starts (scratch run, 2026-12-22):
 
-> **▶ 0.6.x HARDENING ARC COMPLETE (2026-06-24).** NaN-safe gates (0.6.0) · numerical robustness
-> (0.6.1) · security/supply-chain + `SECURITY.md` (0.6.2) · FD-infra refactor (0.6.3). Every audit
-> finding (N-1, N-2, N-3, M-1, S-1, R-2, R-3) resolved or consciously deferred. → shipped in **1.0.0**.
+| stored points of task A | 0 | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|
+| mean task-A loss after task B | 1.11 | 1.11 | 0.52 | 0.27 | 0.016 |
 
-## v1.0 criteria — ALL MET, shipped in 1.0.0 (2026-06-24)
+Even with all four, 2 of the 20 starts kept more than a tenth of the naive loss (worst 0.15).
 
-Met at 0.9.0 (the release candidate); **1.0.0 was the clean version cut.**
+**Approach.** Add a second task pair that can be generalized, and vary the number of stored
+points. Use the same 1→8→1 network, steps and learning rates as `src/main.cyr`: 2,000 steps at
+0.3 on task A, then 3,000 at 0.03 on task B.
 
-- ✅ **API freeze** — [`docs/api.md`](../api.md) + [ADR 0001](../adr/0001-api-freeze.md): the
-  `fdgate` consumable surface + the per-milestone reference interface, frozen; gates (not digits)
-  are the contract.
-- ✅ **Benchmarks** — [`docs/benchmarks.md`](../benchmarks.md): footprint, correctness, convergence.
-- ✅ **Downstream-consumer example** — [`examples/gate_consumer.cyr`](../../examples/) (builds + exit 0).
-- ✅ **Security sign-off** — [`SECURITY.md`](../../SECURITY.md) (0.6.2): threat model + dep audit.
-- ✅ **Every hand-derived backward FD-checked** — all M1–M5 gates green, NaN-safe (0.6.0).
-- ✅ **CHANGELOG complete** — Keep-a-Changelog through 0.9.0.
+- **Task A:** y = 0.7·sin(3x) at 32 points on [−2, −0.5]. **Task B:** y = −0.7·sin(3(x+1)) at
+  32 points on [0.5, 2]. Use exactly these. A true mirror image of task A gives about half the
+  forgetting.
+- **Points:** point i of 32 sits at (i + 0.5) / 32 of the interval. Stored point q of r is the
+  one at index (2q + 1)·32 / (2r), rounded down. Spacing from the end points changes the rows
+  for one and two stored points.
+- **Replay:** r stored points for r = 1, 2, 4, 8, 16, 32, repeated to fill 32 slots, so old and
+  new data weigh the same.
 
-> **▶ 1.0.0 SHIPPED (2026-06-24).** First stable release. The reference (M1–M5), the 0.6.x
-> hardening arc, and the v1.0 docs are all done; the public API is frozen. Post-1.0 is maintenance
-> only (dep folds; no planned feature work).
+**First step.** Put it in a new module, `src/replay.cyr`, and leave the frozen `ec_*` functions
+alone. It can reuse `ec_forward` and `ec_backward` through the active-data globals (`EC_X`,
+`EC_T`, `EC_M`), but only after this:
 
-## Out of scope (for v1.0)
+1. Call `ec_init`, then **re-allocate the working buffers for 64 rows before any use**: `EC_Z`,
+   `EC_Hh`, `EC_dHh` and `EC_dZ` at 64 × 8, and `EC_Y`, `EC_dY` and `EC_dXd` at 64. Without it
+   the passes write out of bounds. A scratch test got 17 of 25 gradients wrong, with no error.
+2. Seed and draw the weights again, in `ec_init`'s order and with its sd of 0.5: `ec_init`
+   always seeds 31415. The table below uses seeds 31415 to 31434.
+3. Write its own old-task loss and Fisher. `ec_loss_a` and `ec_fisher` are fixed to four points.
+
+**What to expect** (20 starts, scratch runs, 2026-12-22; none of these runs diverged). Two
+programs written separately agree on the means they share; the worst cases and the row at 200
+come from one of them.
+
+| | mean task-A loss | worst | mean task-B loss |
+|---|---:|---:|---:|
+| naive (nothing stored) | 2.51 | 4.24 | 0.009 |
+| replay, 1 stored point | 0.27 | 0.45 | 0.010 |
+| replay, 2 | 0.059 | 0.092 | 0.011 |
+| replay, 4 | 0.0064 | 0.029 | 0.013 |
+| replay, all 32 | 0.0050 | 0.018 | 0.013 |
+| EWC, penalty 50 | 0.92 | 2.54 | 0.015 |
+| EWC, penalty 200 | 0.65 | 3.98 | 0.040 |
+| EWC, penalty 1,000 | 0.28 | 3.11 | 0.12 |
+
+So EWC does work on this pair: it beats naive on all 20 starts at 50 and at 1,000, and on 19 at
+200. Its mean never reaches that of four stored points, and its worst case stays bad. An
+independent program with 40 other starts gave the same ranking. Penalty 1,000 is at the edge of
+stability: at least one of those 40 diverged, and 11 of 20 diverge at 10,000. Report the number
+of diverged starts beside each mean, and use 50 and 200 as the headline.
+
+**Done when:**
+- `docs/benchmarks.md` has the table for both task pairs, with starts, mean, worst case and
+  diverged count, and its old row says the buffer held all of task A;
+- a gate in the suite passes over three starts: four stored points keep the old-task loss under
+  a tenth of naive, **and** the loss with one stored point is above the loss with four. The
+  first half alone does not prove r is honoured, since one stored point passes it on half the
+  starts;
+- the gate fails when the setter ignores r or stores nothing;
+- the suite stays under about 10 s. The three-start gate alone takes about 1 s. The full
+  20-start sweep took 54 s on a busy machine and 21 s on a quieter one, so it belongs in the
+  bench;
+- `docs/api.md` lists the new functions.
+
+**Needs** the audit first, because both touch `src/ewc.cyr`. A new public module makes it a
+minor.
+
+**Tried.** The textbook Fisher for a squared loss, which leaves out the residual, gives a
+similar trade at a smaller penalty (median task-A loss 0.02 at 10, task B 0.15), diverges on
+every start at 200, and does not change the ranking.
+
+**Sources.** Very small memories beat methods designed for continual learning
+([arXiv:1902.10486](https://arxiv.org/abs/1902.10486)). Papers rarely say how they compute
+EWC's Fisher term, and it changes the results
+([arXiv:2502.11756](https://arxiv.org/abs/2502.11756)). EWC's weights vanish when the model
+already fits the old task well ([arXiv:2603.18596](https://arxiv.org/html/2603.18596)).
+
+---
+
+## Maintenance — any patch
+
+- **Pin and dep sweeps** when cyrius, rosnet, tyche or akshara cut new tags. The FD gates must
+  stay green. The demo's last digits may move; say so in the CHANGELOG.
+
+---
+
+## Settled
+
+One line each, so nobody proves them again. The numbers are in the CHANGELOG entry named.
+
+- The second-order meta-gradient matches finite differences in the scalar, linear and nonlinear
+  (Pearlmutter R-operator) cases, and the first-order one (FOMAML) does not (0.1.0, 0.2.0).
+- Meta-training improves few-shot adaptation: sine loss 2.48 → 1.56 (0.2.0), text NLL 2.37 →
+  0.49 (0.4.0).
+- **At this size full second-order MAML and FOMAML tie**, 1.692 against 1.690 (0.2.0). Finn et
+  al. (2017) report the same.
+- A learned optimizer beats the best fixed-rate SGD, 0.096 against 0.107, and a recurrent one
+  reaches 0.085 (0.3.0).
+- A bare `f64_le` passes on NaN. All gates and training checks go through `src/fdgate.cyr`
+  (0.6.0, 0.6.1).
+
+## Looked at and not worth it
+
+- **Reptile with several inner steps.** It is degenerate at one inner step. First- and
+  second-order MAML already tie here, so a third first-order method would show nothing new.
+- **Another Fisher formula to rescue EWC on the shipped four-point task.** Tried over 20 starts:
+  no better, and it diverges at large penalties.
+- **The logit-reversal fix for EWC** ([arXiv:2603.18596](https://arxiv.org/html/2603.18596)). It
+  is defined for classifier outputs, and this model is a regression.
+- **Loss-of-plasticity studies.** They need very long task sequences to show the effect, and no
+  consumer asks.
+- **Splitting `fdgate.cyr` into its own library.** No other repo depends on prajna. ADR 0001
+  allows it later, if a consumer asks.
+- **Sharing the parameter addressers and the per-gate perturb loop.** Left in each module on
+  purpose (CHANGELOG 0.6.3): it would need function-value indirection and make the reference
+  harder to read.
+
+## Out of scope
 
 - **The test-time-memory / Titans incarnation** (TTT/Titans learned-memory at
   inference) — that is the `generative-paradigms.md` **Beyond / Type-2** rung, gated
@@ -173,3 +226,38 @@ Met at 0.9.0 (the release candidate); **1.0.0 was the clean version cut.**
 - **The recursive-self-improvement orchestration** (generate→verify→retrain) — a
   *tarka recipe*, mapped in agnosticos `planning/self-improvement-lane.md`, not prajna.
 - **RL / reward / search** — tarka's, always.
+- **Language-model continual learning**: self-distillation fine-tuning
+  ([arXiv:2601.19897](https://arxiv.org/abs/2601.19897)), sparse memory fine-tuning and the
+  like. They need a model that learns from examples in its prompt, or one with a memory layer.
+  prajna's text model is an embedding and a linear head, 72 parameters, so it has nothing to
+  distil from. They belong to anukulana, which runs a real imported transformer with LoRA. Do
+  not grow a transformer here to host them.
+
+## Small corrections to make
+
+Found on 2026-12-22 in other files of this repo.
+
+**`docs/development/state.md`**
+- "Toolchain": the 6.5.27 paragraph and the story below it are history, told in the CHANGELOG
+  (1.0.1). One line is enough. "`cyrius test` does not run `[build].test`" is no longer true:
+  since cyrius 6.6.17 it runs both (CHANGELOG 1.0.3).
+- "Surface": `src/sine.cyr` has no `f64_sin` of its own; cyrius supplies it. The gates are in
+  `tests/prajna.tcyr`, not `src/test.cyr`.
+- "Verification" still carries the date of 1.0.0 and "2 passed / 0 failed". The suite is 34 of
+  34 in `tests/prajna.tcyr`, plus the stub's 2.
+- "Dependencies": rosnet 1.4.1, tyche 1.2.2 and akshara 1.3.3, all in use (`cyrius.cyml`).
+- "Next" says no active engineering; point it here.
+
+**`docs/benchmarks.md`**
+- "Footprint" is from June (224 KB, 2,246 lines, `cyrius test` 290 ms). Re-measure. On
+  2026-12-22: 120,312 bytes with dead-code removal at 1.0.4, 2,084 lines in 13 files under
+  `src/`, and 3.1 s for the suite (6.5 s when the machine was busy).
+- "Convergence": the sine loss ends at 1.560, not 1.598, which is its value after 800 of the
+  1,000 steps. The scalar demo ends at θ = 3.499, not 3.493.
+
+**Elsewhere**
+- `README.md` calls `f64_sin` sovereign; it is cyrius's.
+- `SECURITY.md`'s supply-chain table lists the June tags as the pinned ones. Name `cyrius.cyml`
+  instead.
+- `CLAUDE.md` describes this file as "Milestones through v1.0"; it now holds the open work. Its
+  "`var buf[N]` = N bytes" is true inside a function; at module scope it is N i64 slots.
